@@ -327,6 +327,44 @@ class TestSyncService:
         assert changed is True
         assert calls == [config_file]
 
+    def test_apply_sync_uses_explicit_project_root_for_nested_config(self, tmp_path: Path) -> None:
+        from buttress.configuration.loader import load_raw_toml
+
+        cfg_dir = tmp_path / "configs"
+        cfg_dir.mkdir()
+        config_file = cfg_dir / "buttress.toml"
+        config_file.write_text(
+            'source_roots = ["../src"]\nproject_packages = ["app"]\n\n'
+            '[[modules]]\npath = "app.b"\ndepends_on = []\n',
+            encoding="utf-8",
+        )
+        domain_dir = tmp_path / "src" / "app"
+        domain_dir.mkdir(parents=True)
+        (domain_dir / "domain.toml").write_text(
+            '[[modules]]\npath = "app.a"\ndepends_on = []\n',
+            encoding="utf-8",
+        )
+
+        service = SyncService()
+        _, changed = service.apply_sync(
+            config_file,
+            {"app.a": ["app.b"], "app.b": []},
+            dry_run=False,
+            project_root=tmp_path,
+        )
+        assert changed is False
+        assert [m["path"] for m in load_raw_toml(config_file)["modules"]] == ["app.b"]
+
+    def test_apply_sync_unchanged_pyproject_stays_byte_for_byte(self, tmp_path: Path) -> None:
+        pyproject = tmp_path / "pyproject.toml"
+        original = '[project]\nname = "demo"\nversion = "0.1.0"\n'
+        pyproject.write_text(original, encoding="utf-8")
+
+        service = SyncService()
+        _, changed = service.apply_sync(pyproject, {}, dry_run=False)
+        assert changed is False
+        assert pyproject.read_text(encoding="utf-8") == original
+
 
 class TestReportService:
     def test_plain_text_formatting(self) -> None:

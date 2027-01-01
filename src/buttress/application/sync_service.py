@@ -125,13 +125,14 @@ class SyncService:
         proposals: dict[str, list[str]],
         *,
         dry_run: bool = False,
+        project_root: Optional[Path] = None,
     ) -> tuple[dict[str, list[str]], bool]:
         """Apply proposed dependencies back to configuration file."""
         if not config_path.is_file():
             return proposals, False
 
         is_pyproject = config_path.name == "pyproject.toml"
-        domain_owned_paths = _discover_domain_module_paths(config_path.parent)
+        domain_owned_paths = _discover_domain_module_paths(project_root or config_path.parent)
 
         def _compute_updated_modules(
             raw_data: dict[str, Any],
